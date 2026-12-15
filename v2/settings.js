@@ -111,7 +111,7 @@ p.st-sum { margin: 4px 0 20px; padding: 10px 0; border-top: 1px solid var(--line
 `);
 
 const APP_NAME = '오브젯도';
-const APP_VERSION = '베타 2026.11.17.6'; // 11/10부터 기본 화면 (예전 화면 v1은 '… · 예전 화면') · 배포할 때 올린다
+const APP_VERSION = '베타 2026.12.15.1'; // 11/10부터 기본 화면 (예전 화면 v1은 '… · 예전 화면') · 배포할 때 올린다
 const SHARE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><path d="M8 7l4-4 4 4"></path><path d="M5 11v9h14v-9"></path></svg>';
 const CHECK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
 const p2 = (n) => String(n).padStart(2, '0');
@@ -155,7 +155,7 @@ applyFontScale();
 // ────────────────────────────────────────────────────────────
 const THEMES = [['auto', '자동'], ['light', '종이'], ['dark', '밤'], ['yellow', '개나리']];
 const THEME_BG = { light: '#F5F1EA', dark: '#1E1B18', yellow: '#FFD93A' }; // app.css --bg 와 같은 값
-function themePref() { const v = ls('v2Theme'); return v === 'light' || v === 'dark' || v === 'yellow' ? v : 'auto'; }
+function themePref() { if (SAMPLE_FILE) return 'light'; /* 업체 샘플은 늘 종이 (12/15) */ const v = ls('v2Theme'); return v === 'light' || v === 'dark' || v === 'yellow' ? v : 'auto'; }
 function applyTheme() {
     const v = themePref(), root = document.documentElement;
     if (v === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', v);
