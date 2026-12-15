@@ -404,7 +404,8 @@ function mapSwitchHTML(v) {
 }
 const mapLinks = () => `<div class="links"><button type="button" data-act="go" data-to="#/print">인쇄</button><button type="button" data-act="go" data-to="#/check">점검</button><button type="button" data-act="addPhoto">사진 더 넣기</button>${spacePhotos().length ? '' : '<button type="button" data-act="addSpace">공간 사진 넣기</button>'}</div>`;
 // 공간 사진이 아직 없고 가구 사진이 2장 넘으면 한 번 권한다 (닫으면 다시 안 띄움)
-const spaceAskHTML = () => (spacePhotos().length || itemPhotos().length < 2 || ls('v2SpaceAskHidden') ? '' : `<div class="sp-ask"><div class="sp-ask-t"><b>가구가 어디 있는지도 보여 줄까요?</b><span>방·창고를 넓게 한 장 찍고 가구를 네모로 그리면, 찾을 때 '어느 가구 → 어느 칸'으로 알려 줘요</span><button type="button" class="btn btn-s" data-act="addSpace">공간 사진 넣기</button></div><button type="button" class="x" data-act="spaceAskX" aria-label="닫기">×</button></div>`);
+// 업체 샘플(?sample=이름)에선 안 보인다: 업체가 사진만 보는 화면이라 '공간 사진 넣기' 권유는 군더더기 (12/15)
+const spaceAskHTML = () => (SAMPLE_FILE || spacePhotos().length || itemPhotos().length < 2 || ls('v2SpaceAskHidden') ? '' : `<div class="sp-ask"><div class="sp-ask-t"><b>가구가 어디 있는지도 보여 줄까요?</b><span>방·창고를 넓게 한 장 찍고 가구를 네모로 그리면, 찾을 때 '어느 가구 → 어느 칸'으로 알려 줘요</span><button type="button" class="btn btn-s" data-act="addSpace">공간 사진 넣기</button></div><button type="button" class="x" data-act="spaceAskX" aria-label="닫기">×</button></div>`);
 function renderMap(r) {
     const p = photoById(r.a) || vis()[0], qv = r.q.get('v'), into = qv === 'flow' || qv === 'one'; // into: 모아 보기·목록에서 사진을 눌러 들어옴
     if (!r.a || String(p.id) !== String(r.a)) { nav(`#/map/${encodeURIComponent(p.id)}${into ? '?v=flow' : ''}`, true); return false; }
