@@ -54,8 +54,8 @@ function paintInbox() {
             <p class="ib-lead">새로 산 물건을 일단 넣어 두고, 한가할 때 자리를 정해요.</p>
             <div class="ib-add">
                 <span class="kick">새로 산 물건</span>
-                <div class="field"><input id="ibIn" type="search" enterkeyhint="done" autocomplete="off" placeholder="예: ${esc(exampleNames(1)[0] || '헤이즐넛 시럽')} · 여러 개는 쉼표로"><button type="button" class="icon-btn${ib.listening ? ' on' : ''}" data-act="ibMic" aria-label="말로 넣기">${MIC_SVG}</button></div>
-                <p class="hint" id="ibHint">엑셀·메모장 목록을 붙여 넣으면 줄마다 하나씩 들어가요</p>
+                <div class="field"><input id="ibIn" type="search" enterkeyhint="done" autocomplete="off" placeholder="예: ${esc(exampleNames(1)[0] || '헤이즐넛 시럽')}" aria-label="새로 산 물건 이름"><button type="button" class="ib-go" data-act="ibGo" id="ibGo" hidden>넣기</button><button type="button" class="icon-btn${ib.listening ? ' on' : ''}" data-act="ibMic" aria-label="말로 넣기">${MIC_SVG}</button></div>
+                <p class="hint" id="ibHint">여러 개는 쉼표로 · 엑셀·메모장 목록을 붙여 넣으면 줄마다 하나씩 들어가요</p>
             </div>
             ${a.length ? a.map(x => ibRowHTML(x)).join('') : '<p class="empty" style="margin-top:24px">비어 있어요 · 새로 산 물건 이름을 써 두면 넣을 칸을 추천해 드려요</p>'}
             <button type="button" class="row ib-preset" data-act="ibPresets">자주 쓰는 물건 한 번에 넣기<span class="ar" style="font-size:14px">업종별 목록 →</span></button>
@@ -64,6 +64,7 @@ function paintInbox() {
     const inp = $('#ibIn');
     if (ib.prefill) { inp.value = ib.prefill; ib.prefill = ''; }
     if (ib.focus) { ib.focus = false; setTimeout(() => inp.focus(), 60); }
+    const go = () => { $('#ibGo').hidden = !inp.value.trim(); }; go(); inp.addEventListener('input', go);
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); const v = inp.value.trim(); if (v) ibAdd(parseTypedItems(v)); else inp.blur(); } });
     inp.addEventListener('paste', (e) => { const t = (e.clipboardData || window.clipboardData).getData('text') || ''; if (!/[\r\n]/.test(t.trim())) return; e.preventDefault(); ibAdd(parsePastedItems(t)); });
 }
@@ -76,7 +77,7 @@ function ibRowHTML(x) {
             : `<button type="button" class="btn btn-s" data-act="ibPick">칸 고르기</button>`}<button type="button" class="x" data-act="ibRemove" aria-label="${esc(x.name)} 빼기">빼기</button></div>
     </div>`;
 }
-function ibAdd(names) {
+function ibAdd(names, quiet) { // quiet: 넣은 뒤 입력칸을 다시 잡지 않는다 (키보드가 올라오지 않게)
     if (!names.length) return;
     const before = kvGet('inboxItems'), res = addToInbox(names);
     const inp = $('#ibIn'); if (inp) inp.value = '';
@@ -85,7 +86,7 @@ function ibAdd(names) {
         const first = res.added.length > 1 ? `${res.added[0]} 외 ${res.added.length - 1}개` : res.added[0];
         toast(`${josa(first, '을', '를')} 자리 미정에 넣었어요${res.skipped ? ` · ${res.skipped}개는 이미 자리가 있어요` : ''}`, () => { kvSet('inboxItems', before == null ? '[]' : before); if (cur === 'inbox') paintInboxKeep(); toast('되돌렸어요'); });
     } else toast(res.skipped ? '이미 자리가 있는 물건이에요 · 검색해 보세요' : '이미 자리 미정에 있어요');
-    setTimeout(() => { const i2 = $('#ibIn'); if (i2) i2.focus(); }, 30);
+    if (!quiet) setTimeout(() => { const i2 = $('#ibIn'); if (i2) i2.focus(); }, 30);
 }
 function paintInboxKeep() { const y = window.scrollY; paintInbox(); window.scrollTo(0, y); }
 const ibRowEl = (n) => [...document.querySelectorAll('#s-inbox .ib-row')].find(r => r.dataset.n === n) || null;
@@ -126,7 +127,7 @@ function ibPresetPick(k) {
 function ibMic() {
     const inp = $('#ibIn'), hint = $('#ibHint');
     const ok = dictate({
-        onState: (on) => { ib.listening = on; const b = document.querySelector('#s-inbox [data-act=ibMic]'); if (b) b.classList.toggle('on', on); if (inp) inp.placeholder = on ? '듣고 있어요… 물건 이름을 말하세요' : '여러 개는 쉼표로'; },
+        onState: (on) => { ib.listening = on; const b = document.querySelector('#s-inbox [data-act=ibMic]'); if (b) b.classList.toggle('on', on); if (inp) inp.placeholder = on ? '듣고 있어요… 물건 이름을 말하세요' : '물건 이름'; },
         onText: (t) => { if (inp) inp.value = t; },
         onFinal: (t) => { if (inp) inp.value = ''; const names = parseVoiceItems(t); if (!names.length) { if (hint) hint.textContent = '알아들은 물건이 없어요 · 다시 말해 주세요'; return; } ibAdd(names); },
         onError: (k) => { if (hint) hint.textContent = DICTATE_HELP[k] || ''; }
@@ -136,7 +137,12 @@ function ibMic() {
 
 SCREENS.inbox = renderInbox;
 BEFORE_ROUTE.push((name) => { if (name !== 'inbox' && name !== 'zone' && activeDictation) activeDictation.stop(); });
+BEFORE_ROUTE.push((name) => { // 쓰다 만 이름을 두고 나가면 버리지 않고 넣는다 (물건 창과 같다)
+    const inp = cur === 'inbox' && name !== 'inbox' && !ib.listening ? $('#ibIn') : null; if (inp && inp.value.trim()) ibAdd(parseTypedItems(inp.value), true);
+});
 Object.assign(ACT, {
+    ibGo: () => { const inp = $('#ibIn'); if (inp && inp.value.trim()) ibAdd(parseTypedItems(inp.value)); },
+    ibQuick: (el) => { const names = parseTypedItems(el.dataset.n); nav('#/inbox'); ibAdd(names, true); }, // 찾기에서 '지도에 없어요' → 바로 적어 둔다
     ibPlace: (el) => { const row = el.closest('.ib-row'); if (row) ibPlace(row.dataset.n, el.dataset.p, +el.dataset.z); },
     ibPick: (el) => { const row = el.closest('.ib-row'); if (row) ibOpenPicker(row.dataset.n); },
     ibPickZone: (el) => { closeSheet(); ibPlace(el.dataset.n, el.dataset.p, +el.dataset.z); },

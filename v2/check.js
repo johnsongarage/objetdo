@@ -85,13 +85,13 @@ function paintCheck() {
         if (!stockOn()) body = `<p class="ck-intro">재고 세기가 꺼져 있어요. 켜면 물건마다 지금 수량과 최소 수량을 적고, 모자란 것을 발주 목록으로 모아요.</p><div class="cta" style="margin-top:18px"><button type="button" class="btn btn-p" data-act="ckStockOn">재고 세기 켜기</button></div>`;
         else {
             const rows = []; photos.forEach((d, pi) => d.zones.forEach((z, zi) => { if (!z.items.length) return;
-                rows.push(`<p class="ck-zone">${esc(multi ? `${d.title || '사진'} · ` : '')}${zi + 1}번 · ${esc(z.name || '')}</p>`);
+                rows.push(`<p class="ck-zone">${esc(multi ? `${d.title || '사진'} · ` : '')}${zi + 1}번${z.name ? ` · ${esc(z.name)}` : ''}</p>`);
                 z.items.forEach((it, ii) => { const low = itemLow(it); rows.push(`<div class="ck-row" data-at="${pi}.${zi}.${ii}"><span class="nm">${esc(it.name)}<small>${ckCode(pi, zi, multi)}번 구역${low ? ' · <em>부족</em>' : ''}</small></span>
                     <span class="ck-step"><button type="button" data-act="ckQty" data-d="-1" aria-label="${esc(it.name)} 하나 빼기">−</button><input ${NUM_IN} data-f="qty" class="${low ? 'low' : ''}" value="${isNum(it.qty) ? it.qty : ''}" placeholder="–" aria-label="${esc(it.name)} 지금 수량"><button type="button" data-act="ckQty" data-d="1" aria-label="${esc(it.name)} 하나 더">+</button></span>
                     <input ${NUM_IN} class="ck-par" data-f="par" value="${isNum(it.par) ? it.par : ''}" placeholder="–" aria-label="${esc(it.name)} 최소 수량"></div>`); });
             }));
             body = `<p class="ck-intro">지금 개수를 세어 넣어 주세요. 최소 수량보다 적으면 발주 목록에 들어가요.</p><div class="ck-head"><span>물건</span><span>지금</span><span>최소</span></div>${rows.join('') || '<p class="empty">칸에 넣은 물건이 아직 없어요.</p>'}`;
-            if (stale.length) body += `<p class="hint" style="margin-top:16px">30일 넘게 확인 안 한 구역 ${stale.length}곳 · ${stale.slice(0, 4).map(x => ckCode(x.pi, x.zi, multi) + '번').join(', ')}${stale.length > 4 ? ' …' : ''} · <button type="button" class="tlink" style="padding:0;min-height:0;font-size:13px;color:var(--accent)" data-act="ckTab" data-t="stale">모아 보기</button></p>`;
+            if (stale.length) body += `<p class="hint" style="margin-top:16px">30일 넘게 확인 안 한 구역 ${stale.length}곳 · ${stale.slice(0, 4).map(x => ckCode(x.pi, x.zi, multi) + '번').join(', ')}${stale.length > 4 ? ' …' : ''} · <button type="button" class="tlink" style="padding:12px 8px;margin:-12px -8px;min-height:0;font-size:13px;color:var(--accent)" data-act="ckTab" data-t="stale">모아 보기</button></p>`;
             foot = `<button type="button" class="btn btn-p" data-act="ckTab" data-t="order">발주 목록 보기 (${lines.length})</button>`;
         }
     } else if (tab === 'order') {
@@ -106,7 +106,7 @@ function paintCheck() {
                 : '<p class="empty">유통기한을 적은 물건이 없어요 · 칸에서 물건을 눌러 적을 수 있어요</p>');
     } else {
         body = `<p class="ck-intro">${STALE_DAYS}일 넘게 확인 안 한 칸이에요. 열어 보고 맞으면 [확인]을 눌러 주세요 — 지도가 계속 정확해져요.</p><div class="ck-head two"><span>칸 · 든 물건</span><span>보기 · 확인</span></div>`
-            + (stale.length ? stale.map(x => `<div class="ck-line"><span><b>${esc(x.p.title || '사진')} ${x.zi + 1}번 · ${esc(x.z.name || '')}</b><small>${esc(zoneSummary(x.z))} · ${agoText(x.z.checkedAt)} 확인</small></span><span style="display:flex;gap:6px;flex:none"><button type="button" class="ok" data-act="go" data-to="${esc(resultHash(x.p.id, x.zi, '', '', 'map'))}">보기</button><button type="button" class="ok" data-act="ckStaleOk" data-p="${esc(x.p.id)}" data-z="${x.zi}">확인</button></span></div>`).join('')
+            + (stale.length ? stale.map(x => `<div class="ck-line"><span><b>${esc(x.p.title || '사진')} ${x.zi + 1}번${x.z.name ? ` · ${esc(x.z.name)}` : ''}</b><small>${esc(zoneSummary(x.z))} · ${agoText(x.z.checkedAt)} 확인</small></span><span style="display:flex;gap:6px;flex:none"><button type="button" class="ok" data-act="go" data-to="${esc(resultHash(x.p.id, x.zi, '', '', 'map'))}">보기</button><button type="button" class="ok" data-act="ckStaleOk" data-p="${esc(x.p.id)}" data-z="${x.zi}">확인</button></span></div>`).join('')
                 : '<p class="empty">오래된 칸이 없어요 · 다 최근에 확인했어요</p>');
     }
     el.innerHTML = `

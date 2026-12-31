@@ -221,7 +221,7 @@ const SYNONYM_GROUPS = [
     ['뚜껑', '컵뚜껑', '리드'], ['컵홀더', '슬리브', '홀더'], ['캐리어', '컵캐리어', '테이크아웃캐리어'], ['봉투', '봉지', '비닐봉투', '비닐', '쇼핑백'],
     ['영수증', '영수증롤', '감열지', '포스용지', '롤지'], ['원두', '커피콩', '커피원두'], ['우유', '밀크'], ['설탕', '슈가', '스틱설탕'],
     ['물티슈', '웻티슈'], ['장갑', '고무장갑', '위생장갑', '니트릴장갑', '비닐장갑'], ['세제', '주방세제', '퐁퐁'], ['행주', '걸레', '타월'],
-    ['테이프', '박스테이프', '스카치테이프'], ['건전지', '배터리'], ['랩', '비닐랩', '크린랩'], ['호일', '은박지', '쿠킹호일', '알루미늄호일'],
+    ['테이프', '박스테이프', '스카치테이프'], ['건전지', '배터리', '밧데리', '빳데리', '빠떼리', '바테리', '밧테리'], ['랩', '비닐랩', '크린랩'], ['호일', '은박지', '쿠킹호일', '알루미늄호일'],
     ['수저', '숟가락', '스푼', '일회용수저'], ['젓가락', '나무젓가락'], ['포크', '일회용포크'], ['용기', '포장용기', '테이크아웃용기', '도시락용기'],
     ['쓰레기봉투', '종량제봉투'], ['시럽', '바닐라시럽']
 ];
@@ -251,7 +251,8 @@ const KIND_GROUPS = {
     '캠핑·나들이': ['캠핑', '돗자리', '캠핑담요', '텐트', '랜턴', '아이스박스', '보냉백', '버너']
 };
 function kindsOf(query) {
-    const q = normalizeForSearch(query); if (q.length < 2) return [];
+    const q = normalizeForSearch(query); if (q === '약') return ['상비약']; // 한 글자지만 흔히 그렇게 찾는다
+    if (q.length < 2) return [];
     return Object.keys(KIND_GROUPS).filter(k => KIND_GROUPS[k].some(t => { const n = normalizeForSearch(t); return n.length >= 2 && (q.includes(n) || n.startsWith(q)); }));
 }
 function kindHit(kind, text) { const n = normalizeForSearch(text); return !!n && KIND_GROUPS[kind].some(t => { const m = normalizeForSearch(t); return m.length >= 2 && n.includes(m); }); }
@@ -266,8 +267,11 @@ function findSearchMatches(query) {
                 if ((!best || rankOf('comment') < rankOf(best.field, best.type)) && it.comment && includesText(query, it.comment)) best = { field: 'comment', type: 'partial', distance: 0, item: it };
             });
             if (syn.length && (!best || rankOf(best.field, best.type) > rankOf('item', 'synonym'))) {
-                const hit = z.items.find(it => syn.some(t => includesText(t, it.name)));
-                if (hit) best = { field: 'item', type: 'synonym', distance: 0, item: hit };
+                // 낱말이 그 말로 시작하면 같은 말(배터리 → 건전지 AA), 다른 낱말 속에 든 것(보조배터리)은 비슷한 종류
+                const same = z.items.find(it => String(it.name).split(/\s+/).some(w => syn.some(t => normalizeForSearch(w).startsWith(normalizeForSearch(t)))));
+                const near = same || z.items.map(it => ({ it, t: syn.find(t => includesText(t, it.name)) })).find(x => x.t);
+                if (same) best = { field: 'item', type: 'synonym', distance: 0, item: same };
+                else if (near && (!best || rankOf(best.field, best.type) > rankOf('kind'))) best = { field: 'kind', type: 'kind', kind: near.t, distance: 0, item: near.it };
             }
             if ((!best || rankOf('zone') < rankOf(best.field, best.type)) && includesText(query, z.name)) best = { field: 'zone', type: 'partial', distance: 0, item: null };
             if (!best && includesText(query, data.title)) best = { field: 'title', type: 'partial', distance: 0, item: null };
@@ -539,7 +543,7 @@ function route(force) {
     if (!vis().length && !NODATA.has(name)) name = 'intro'; // 지도가 없으면 첫 소개 (만들기·설정 같은 화면은 그대로)
     if (!SCREENS[name]) name = 'home';
     if (SCREENS[name](r) === false) return; // 다른 화면으로 넘겼다
-    show(name); toastLift();
+    const moved = cur && cur !== name; show(name); toastLift(); nameScreen(moved);
     const y = popped ? scrollMem.get(key) : 0; popped = false;
     window.scrollTo(0, y || 0); syncScrolled(); syncTopH();
     AFTER_ROUTE.forEach(f => { try { f(name, r); } catch (e) { console.error(e); } });
@@ -554,6 +558,13 @@ function syncVV() {
     const st = document.documentElement.style; st.setProperty('--kb', kb + 'px'); st.setProperty('--vvh', Math.round(zoomed ? window.innerHeight : vv.height) + 'px');
 }
 if (window.visualViewport) { visualViewport.addEventListener('resize', syncVV); visualViewport.addEventListener('scroll', syncVV); syncVV(); }
+// 화면 제목: 문서 제목(탭·기록에서 구별)과, 옮겨 왔을 때 초점 (낭독기가 새 화면을 읽는다)
+const DOC_TITLE = document.title;
+function nameScreen(moved) {
+    const h = document.querySelector('.screen.on h1, .screen.on [role=heading][aria-level="1"]'), t = h && (h.getAttribute('aria-label') || h.textContent.trim());
+    document.title = t && cur !== 'home' && cur !== 'intro' ? `${t} - 오브젯도` : DOC_TITLE;
+    if (moved && h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+}
 function show(name) {
     $('#boot').hidden = true;
     const el = screenEl(name);
@@ -672,21 +683,27 @@ try { new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if 
 // ────────────────────────────────────────────────────────────
 // 아래에서 올라오는 창 (시트)
 // ────────────────────────────────────────────────────────────
-let sheetOnClose = null;
+let sheetOnClose = null, sheetFrom = null; // sheetFrom: 창을 연 버튼 (닫으면 초점이 거기로)
+function sheetInert(on) { document.querySelectorAll('.app, #side, #zsheet').forEach(e => { e.inert = on; }); } // 창이 떠 있는 동안 뒤 화면은 탭·낭독기가 못 들어간다
 function openSheet(html, onClose) { // html = .sheet-card 안쪽
     const sh = $('#sheet');
-    const was = !sh.hidden;
+    const was = !sh.hidden, a = document.activeElement;
+    if (!was) sheetFrom = a && a !== document.body ? a : null;
     sh.innerHTML = `<div class="sheet-card" role="dialog" aria-modal="true">${html}</div>`;
+    const h = sh.querySelector('h2'); if (h) { h.id = 'sheetT'; sh.firstElementChild.setAttribute('aria-labelledby', 'sheetT'); }
+    sheetInert(true);
     sh.hidden = false; sheetOnClose = onClose || null;
     if (!was) replay(sh, 'in'); // 바탕은 서서히 · 창은 아래에서 올라옴 (PC는 가운데서 살짝 커지며)
     if (!toastUndo) hideToast(); // 안내만 하던 알림이 창 버튼을 가리지 않게 (되돌리기 알림은 그대로 — 물건 창과 같다)
-    setTimeout(() => { const b = sh.querySelector('input, .btn'); if (b) b.focus(); }, 30);
+    setTimeout(() => { const b = sh.querySelector('input, .btn:not(.btn-d):not(.st-danger)') || sh.querySelector('.btn'); if (b) b.focus(); }, 30);
     return sh.firstElementChild;
 }
 function closeSheet() {
     const sh = $('#sheet'); if (sh.hidden) return;
     ghostOut(sh, 'out', 180);
-    sh.hidden = true; sh.innerHTML = '';
+    sh.hidden = true; sh.innerHTML = ''; sheetInert(false);
+    const from = sheetFrom; sheetFrom = null;
+    if (from && from.isConnected && !from.matches('input, textarea')) from.focus({ preventScroll: true }); // 글자칸은 빼고 (폰에서 키보드가 다시 올라오지 않게)
     const f = sheetOnClose; sheetOnClose = null; if (f) f();
 }
 
@@ -711,9 +728,19 @@ document.addEventListener('click', (e) => {
     if (!el || el.disabled) return;
     const f = ACT[el.dataset.act]; if (!f) return;
     e.preventDefault();
-    const ts = tabSnap(el); f(el, e); tabSlide(ts); // 탭을 바꿨으면 밑줄·고른 칸이 미끄러져 간다
+    const ts = tabSnap(el), tab = el.getAttribute('role') === 'tab' && el.dataset.act; f(el, e); tabSlide(ts);
+    if (tab && !el.isConnected) { const t = document.querySelector(`.screen.on [role=tab][data-act="${tab}"][aria-selected="true"]`); if (t) t.focus({ preventScroll: true }); } // 다시 그려도 초점은 고른 탭에 // 탭을 바꿨으면 밑줄·고른 칸이 미끄러져 간다
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+document.addEventListener('keydown', (e) => { 
+    if (e.key === 'Escape') {
+        if (!$('#sheet').hidden) { closeSheet(); return; }
+        if (typeof zsOpen === 'function' && zsOpen() && !e.isComposing && !(e.target.matches && e.target.matches('input') && e.target.value)) zsClose(); // 글자를 쓰던 칸이면 닫지 않는다
+        return;
+    }
+    const t = (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.target.closest && e.target.closest('[role=tab]'); if (!t) return; // 탭 줄: 화살표로 옆 탭
+    const tabs = [...t.parentElement.querySelectorAll('[role=tab]')], n = tabs[tabs.indexOf(t) + (e.key === 'ArrowRight' ? 1 : -1)]; if (!n) return;
+    e.preventDefault(); n.focus(); n.click();
+});
 // 숫자칸 (재고·최소 수량): type=number면 삼성 키보드에 열쇠(자동 채우기) 줄이 떠서 글자칸처럼 search + 숫자 자판 (11/10)
 //   → 숫자 말고는 바로 지우고, 엔터(완료)는 칸 닫기 = 저장 (change)
 const NUM_IN = 'type="search" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" data-num';
