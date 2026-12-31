@@ -14,6 +14,7 @@ function renderHome() {
             <div id="homeSample"></div>
             <div id="homeNudge"></div>
             <main class="home wrap">
+                <h1 class="sr">물건 찾기</h1><p class="sr" role="status" id="liveSay"></p>
                 <div>
                     <label for="q" class="ask" id="ask"><span id="askText">뭘 찾아 드릴까요?</span><span class="ha-caret" aria-hidden="true">_</span></label>
                     <div class="sbox">${ICON.search}<input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="뭘 찾아 드릴까요?"><button type="button" class="sclear" data-act="clear" aria-label="지우기" hidden>×</button></div>
@@ -32,7 +33,7 @@ function renderHome() {
         const q = $('#q');
         q.addEventListener('input', renderLive);
         q.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); const m = findSearchMatches(q.value.trim())[0]; if (m) openMatch(m, q.value.trim(), 'search'); else q.blur(); }
+            if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); const v = q.value.trim(), m = oneMatch(v); if (m) openMatch(m, v, 'search'); else q.blur(); } // 여러 곳이면 키보드만 내리고 고르게 (말로 찾기와 같다)
             else if (e.key === 'Escape') { q.value = ''; renderLive(); }
         });
     }
@@ -117,27 +118,33 @@ function homeNudge() {
     const now = Date.now(), num = (k) => parseInt(ls(k) || '0', 10) || 0;
     if (isIOSDevice() && !isStandalone() && now >= num('installBannerHiddenUntil'))
         return `<div class="nudge"><span>아이폰 사파리는 한동안 안 열면 데이터가 지워질 수 있어요 · <button type="button" data-act="go" data-to="#/iphone">홈 화면에 추가</button></span><button type="button" class="x" data-act="nudgeX" data-k="installBannerHiddenUntil" data-d="3" aria-label="닫기">×</button></div>`;
-    if (vis().some(d => d.zones.some(z => z.items.length)) && now >= num('backupBannerHiddenUntil')) {
+    if (allItemNames().length >= 5 && now >= num('backupBannerHiddenUntil')) {
         const last = num('lastBackupAt');
         if (!last || (now - last >= BACKUP_REMIND_MS && num('dataChangedAt') > last))
             return `<div class="nudge"><span>${last ? '마지막 백업 뒤에 바뀐 게 있어요' : '아직 백업이 없어요'} · ${DEV_OBJ} 바꾸거나 잃어버려도 살리려면 <button type="button" data-act="go" data-to="#/backup">백업 받기</button></span><button type="button" class="x" data-act="nudgeX" data-k="backupBannerHiddenUntil" data-d="14" aria-label="닫기">×</button></div>`;
     }
     return '';
 }
+let noneT = 0, sayT = 0;
+function saySoon(t) { clearTimeout(sayT); sayT = setTimeout(() => { const s = $('#liveSay'); if (s && s.textContent !== t) s.textContent = t; }, 500); } // 화면 낭독기에 결과 수
 function renderLive() {
+    clearTimeout(noneT);
     const qEl = $('#q'); if (!qEl) return;
     const q = qEl.value.trim(), live = $('#live');
     $('#homeRest').hidden = !!q; $('#voiceRow').hidden = !!q; $('.sclear').hidden = !q;
-    if (!q) { live.hidden = true; live.innerHTML = ''; return; }
+    if (!q) { live.hidden = true; live.innerHTML = ''; saySoon(''); return; }
     live.hidden = false;
     const ms = findSearchMatches(q);
     if (!ms.length) {
         const ib = inboxItems().find(x => includesText(q, x.name));
-        live.innerHTML = ib
+        saySoon(ib ? `${ib.name}, 자리 미정에 있어요` : `${q}, 지도에 없어요`);
+        live.innerHTML = '';
+        noneT = setTimeout(() => { live.innerHTML = ib // 글자를 치는 중간('건저')에 없다고 깜빡이지 않게 잠깐 기다린다
             ? `<p class="none">‘${esc(ib.name)}’${esc(josa(ib.name, '은', '는').slice(ib.name.length))} 아직 <b>자리 미정</b>에 있어요.</p><button type="button" class="row" data-act="go" data-to="#/inbox">자리 미정에서 자리 정하기<span class="ar">→</span></button>`
-            : `<p class="none">‘${esc(q)}’${esc(josa(q, '은', '는').slice(q.length))} 지도에 없어요.</p><button type="button" class="row" data-act="go" data-to="#/inbox?add=${esc(encodeURIComponent(q))}">자리 미정에 적어 두기<span class="ar">→</span></button>`;
+            : `<p class="none">‘${esc(q)}’${esc(josa(q, '은', '는').slice(q.length))} 지도에 없어요.</p><button type="button" class="row" data-act="ibQuick" data-n="${esc(q)}">자리 미정에 적어 두기<span class="ar">→</span></button><button type="button" class="row" data-act="go" data-to="#/list">물건 전체 목록에서 훑어보기<span class="ar">→</span></button>`; }, 350);
         return;
     }
+    saySoon(`${ms.length}곳에서 찾았어요`);
     live.innerHTML = ms.slice(0, 8).map((m, i) => hitHTML(m, q, i)).join('') + (ms.length > 8 ? `<p class="more-note">${ms.length - 8}곳 더 있어요 · 조금 더 길게 써 보세요</p>` : '');
 }
 function hitHTML(m, q, i) {
@@ -152,8 +159,15 @@ function openMatch(m, q, from, replace) {
     recordPick(q, m.item ? m.item.name : '');
     nav(resultHash(m.data.id, m.index, q, m.item ? m.item.name : '', from), replace);
 }
+// 바로 열어도 되는 답 하나: 이름이 똑같은 물건이 한 칸에만 있거나, 가장 잘 맞는 칸이 하나뿐일 때. 아니면 null (목록에서 고른다)
+function oneMatch(q) {
+    const ms = findSearchMatches(q); if (!ms.length) return null;
+    const nq = normalizeForSearch(q), exact = ms.filter(m => m.item && normalizeForSearch(m.item.name) === nq);
+    if (exact.length) return exact.length === 1 ? exact[0] : null;
+    const m = ms[0]; return ms.filter(x => rankOf(x.field, x.type) === rankOf(m.field, m.type) && (x.distance || 0) === (m.distance || 0)).length === 1 ? m : null;
+}
 function openQuery(q, from) {
-    const m = findSearchMatches(q)[0];
+    const m = oneMatch(q);
     if (m) { openMatch(m, q, from || 'search'); return; }
     $('#q').value = q; renderLive();
 }
@@ -306,8 +320,6 @@ function renderResult(r) {
     const right = q ? `${from === 'voice' ? '들은 말' : '찾은 말'} · ${q}` : from === 'move' ? '옮긴 자리' : from === 'map' ? '구역 보기' : (p.title || '');
     const n = zi + 1, why = whyOf(match, q), zoneOnly = !it;
     const facts = [];
-    if (it && (it.name !== q || from === 'list' || from === 'move')) facts.push(['물건', esc(it.name)]);
-    if (why) facts.push(['', `<span class="why">${esc(why)}</span>`]);
     if (it && it.comment) facts.push(['메모', esc(it.comment)]);
     else if (it && from !== 'move') facts.push(['메모', `<button type="button" class="r-memo" data-act="go" data-to="#/zone/${encodeURIComponent(p.id)}/${zi}?item=${esc(encodeURIComponent(it.name))}&amp;memo=1">‘맨 앞 줄’처럼 적어 두면 다음엔 더 빨리 찾아요 <b>＋ 메모</b></button>`]); // 메모가 왜 쓸모 있는지 찾는 순간에 (11/11)
     if (it && stockOn() && (isNum(it.qty) || isNum(it.par))) facts.push(['재고', `${isNum(it.qty) ? `${it.qty}개` : '안 셈'}${isNum(it.par) ? ` · 최소 ${it.par}개` : ''}${itemLow(it) ? ` · <span class="why">${it.par - it.qty}개 모자라요</span>` : ''}`]);
@@ -332,12 +344,12 @@ function renderResult(r) {
     if (from !== 'map') links += `<button type="button" class="tlink" data-act="go" data-to="#/map/${encodeURIComponent(p.id)}">수납 지도에서 보기 →</button>`;
     // 가는 길 (11/10): 공간 사진이 있으면 '어느 가구'를 먼저 → 아래 사진에서 '어느 칸'
     const spot = spaceSpotOf(p), L = itemPhotos().length > 1 ? letterOf(p) : '';
-    const way = spot ? `<button type="button" class="way" data-act="wayToggle" aria-expanded="false"><span class="way-ph">${photoHTML(spot.sp, { hit: spot.zi })}</span><span class="way-tx"><span class="kick">가는 길</span><b>${esc(spot.sp.title || '공간 사진')}에서 빨간 곳</b><small>${L ? `${esc(L)} · ` : ''}${esc(p.title || '사진')} → 아래 사진 ${n}번 칸 · 누르면 크게</small></span></button>` : '';
+    const way = spot ? `<button type="button" class="way" data-act="wayToggle" aria-expanded="false"><span class="way-ph">${photoHTML(spot.sp, { hit: spot.zi })}</span><span class="way-tx"><span class="kick">가는 길</span><b>${esc(spot.sp.title || '공간 사진')}에서 빨간 곳</b><small>누르면 크게</small></span></button>` : '';
     $('#s-r').innerHTML = `
         <header class="top">${backBtn(back[0], back[1])}<span class="meta">${esc(right)}</span></header>
-        <main class="wrap" style="flex:1;display:flex;flex-direction:column">
-            <div class="ans"><span class="ans-n">${n}</span><div class="ans-t"><small>${from === 'move' ? '이제 여기예요' : '여기 있어요'}</small><b>${esc(autoZoneName(z.name) ? `${n}번 구역` : z.name)}</b></div></div>
-            <p class="where"><b>${L ? `${esc(L)} · ` : ''}${esc(p.title || '사진')}</b>${autoZoneName(z.name) ? `, ${esc(posWords(p, z))}` : ''} ${n}번 칸이에요.</p>
+        <main class="wrap r-main" style="flex:1;display:flex;flex-direction:column">
+            <div class="ans" role="heading" aria-level="1" aria-label="${esc(`${it ? it.name + ', ' : ''}${n}번 칸`)}"><span class="ans-n">${n}</span><div class="ans-t"><small>${it ? `<strong>${esc(it.name)}</strong> ` : ''}${from === 'move' ? '이제 여기예요' : match && (match.type === 'kind' || match.type === 'fuzzy') ? '이 칸일 수 있어요' : '여기 있어요'}</small><b>${esc(autoZoneName(z.name) ? `${n}번 구역` : z.name)}</b></div></div>
+            <p class="where"><b>${L ? `${esc(L)} · ` : ''}${esc(p.title || '사진')}</b>${autoZoneName(z.name) ? `, ${esc(posWords(p, z))}` : ''} ${n}번 칸이에요.${why ? `<span class="why">${esc(why)}</span>` : ''}</p>
             ${way}
             <div class="r-ph"><div id="rPhoto">${photoHTML(p, { hit: zi, zoom: zoomOn ? zm : null })}</div>
             <div class="ph-tools"><span class="hint" style="margin:0;flex:1">두 손가락으로 벌리면 더 크게</span>${canZoom ? `<button type="button" class="tlink" data-act="zoom" id="zoomBtn">이 칸 크게 보기</button>` : ''}</div></div>
@@ -667,9 +679,13 @@ function enterSample() {
     history.replaceState(null, '', location.pathname + '#/'); location.reload();
 }
 function exitSample() {
+    if (!sampleAdded) { leaveSample('#/'); return; }
+    openSheet(`<h2>예시를 닫을까요?</h2><p>예시에 넣은 내 사진 ${sampleAdded}장과 거기 적은 물건은 저장되지 않고 사라져요.</p><div class="stack"><button type="button" class="btn btn-s" data-act="sheetClose">더 보기</button><button type="button" class="btn btn-d" data-act="sampleLeave">예시 닫기</button></div>`);
+}
+function leaveSample(to) {
     clearSampleFile();
     try { sessionStorage.removeItem('samplePreview'); } catch (e) {}
-    history.replaceState(null, '', location.pathname + '#/'); location.reload();
+    history.replaceState(null, '', location.pathname + to); location.reload();
 }
 
 // ────────────────────────────────────────────────────────────
@@ -715,5 +731,6 @@ Object.assign(ACT, {
     lostYes: () => doLost(),
     sample: () => enterSample(),
     sampleExit: () => exitSample(),
+    sampleLeave: () => leaveSample('#/'),
     movedOk: () => { lsSet('v2MovedSeen', '1'); const s = $('#homeStrip'); if (s) s.innerHTML = ''; }
 });

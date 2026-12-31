@@ -103,7 +103,7 @@ addCSS(`
 .zz-it.open .chev { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { .zz-it .chev { transition: none; } }
 .zs-list-h b { font-family: var(--serif); font-size: 18px; font-weight: 700; }
-#zzCount em { font-style: normal; font-weight: 400; color: var(--mute); margin-left: 6px; }
+#zzCount em { font-style: normal; font-weight: 400; color: var(--sub); margin-left: 6px; }
 .zs-list-h span { font-size: 12px; color: var(--sub); }
 .zs-body .zz-it { min-height: 50px; font-size: 16px; }
 .zs-body .zz-it .nm { font-weight: 500; }
@@ -173,7 +173,7 @@ function zzExample(z) {
 function zzFieldHTML(z, hint) { return zzFieldRowHTML(z) + zzFieldRestHTML(hint); }
 function zzFieldRestHTML(hint) { return `<p class="hint" id="zzHint">${hint || ''}</p>
         <div class="zz-sug rows" id="zzSug"></div>`; }
-const zzPh = (z) => zz.mode === 'sheet' ? '물건 넣기 · 쉼표로 여러 개' : `쉼표로 여러 개 · 예: ${zzExample(z)}`; // 창은 좁아서 짧게 (예시는 누르면 펼쳐지는 자주 쓰는 물건이 대신)
+const zzPh = (z) => zz.mode === 'sheet' ? '물건 넣기 · 쉼표로 여러 개' : `예: ${zzExample(z)}`; // 창은 좁아서 짧게 (예시는 누르면 펼쳐지는 자주 쓰는 물건이 대신)
 function zzFieldRowHTML(z) {
     return `<div class="field zz-addrow"><span class="zz-plus" aria-hidden="true">+</span><input id="zzIn" type="search" enterkeyhint="done" autocomplete="off" placeholder="${esc(zzPh(z))}" aria-label="넣을 물건 이름"><button type="button" class="icon-btn${zz.listening ? ' on' : ''}" data-act="zzMic" aria-label="말로 넣기">${MIC_SVG}</button></div>`;
 }
@@ -267,6 +267,7 @@ function paintZone() {
     el.innerHTML = `
         <header class="top">${backBtn('지도', `#/map/${encodeURIComponent(p.id)}`)}<button type="button" class="tlink" data-act="zzDone">확인했어요</button></header>
         <main class="wrap">
+            <h1 class="sr">${esc(p.title || '사진')} ${zi + 1}번 칸</h1>
             <div class="zz-headrow"><input class="zz-title" id="zzName" type="search" value="${esc(z.name || '')}" placeholder="${zi + 1}번 구역" aria-label="칸 이름" enterkeyhint="done" autocomplete="off"><span class="meta" id="zzMeta"></span></div>
             <p class="zz-sub">${esc(p.title || '사진')} · ${zi + 1}번 칸</p>
             <div class="zz-ph"><button type="button" class="zz-phbtn" data-act="go" data-to="#/edit/${encodeURIComponent(p.id)}?zone=${zi}" aria-label="칸 크기·위치 고치기">${photoHTML(p, { hit: zi })}</button></div>
@@ -274,7 +275,7 @@ function paintZone() {
             <div id="zzItems"></div>
             <div class="zz-add">
                 <span class="kick">물건 넣기</span>
-                ${zzFieldHTML(z, '엑셀·메모장 목록을 붙여 넣으면 줄마다 하나씩 들어가요')}
+                ${zzFieldHTML(z, '여러 개는 쉼표로 · 엑셀·메모장 목록을 붙여 넣으면 줄마다 하나씩 들어가요')}
             </div>
             <div id="zzAsk"></div>
             <div id="zzChips"></div>
@@ -360,7 +361,7 @@ function zsShow(p, zi) {
     const el = zsEl(), wasOpen = !el.hidden;
     if (wasOpen && zz && zz.mode === 'sheet' && zz.pid === String(p.id) && zz.zi === zi) { zsReveal(); return; }
     if (activeDictation) activeDictation.stop();
-    if (wasOpen) zzSaveName();
+    if (wasOpen) { zzFlush(); zzSaveName(); }
     zz = { key: 'sheet', pid: String(p.id), zi, open: null, more: false, listening: false, mode: 'sheet', adding: cur === 'edit' || !(p.zones[zi] && p.zones[zi].items.length) }; // 구역 고치기 중이거나 빈 칸이면 넣기를 펼친 채로
     const spot = wasOpen ? null : zsSpot(); // 창이 열리기 전 그 칸의 화면 높이 (작은 PC는 본문이 한 단으로 바뀐다)
     if (!toastUndo) hideToast(); // 안내만 하던 알림은 치운다 (되돌리기 알림은 그대로)
@@ -376,7 +377,7 @@ function zsShow(p, zi) {
 function zsHide(refresh) {
     const el = $('#zsheet'); if (!el || el.hidden) { if (zz && zz.mode === 'sheet') zz = null; return; }
     if (activeDictation) activeDictation.stop();
-    zzSaveName();
+    zzFlush(); zzSaveName();
     const spot = refresh ? zsSpot() : null; // 같은 화면에 남을 때만 (다른 화면으로 가면 그 화면이 스크롤을 정한다)
     if (refresh) ghostOut(el, 'zs-out', 220); // 닫히는 모습: 내려가며 (PC는 오른쪽으로) — 다른 화면으로 갈 땐 그냥 사라진다
     el.hidden = true; el.innerHTML = ''; document.body.classList.remove('zs-on'); syncZsH();
@@ -577,7 +578,7 @@ function zzAdd(names, label) {
     markChecked(c.z); saveAll(); cleanInbox();
     zz.open = null; // 물건을 넣으면 고치던 카드는 닫는다 (11/10)
     const inp = zzQ('#zzIn'), from = zzFlyFrom || (inp && label !== 'chip' && label !== 'review' ? { r: inp.getBoundingClientRect() } : null); zzFlyFrom = null;
-    if (inp && label !== 'chip') inp.value = '';
+    if (inp && (label !== 'chip' || added.some(n => includesText(inp.value.trim(), n)))) inp.value = ''; // 이름을 치다 후보를 눌렀으면 치던 글은 그 물건
     const sug = zzQ('#zzSug'); if (sug && label !== 'chip') sug.innerHTML = '';
     // 넣기 줄이 목록 아래라: 목록이 위로 늘어나도 쓰던 줄(후보를 눌렀으면 후보 줄)은 화면에서 그 자리에 — 이어서 넣게 (11/12)
     const box = zz.mode === 'sheet' ? zzQ('#zsBody') : null, anchor = label === 'chip' ? zzQ('#zzChips') : inp, a0 = anchor ? anchor.getBoundingClientRect().top : null;
@@ -594,7 +595,7 @@ function zzAdd(names, label) {
         if (newBase.length) { const used = new Set(vis().flatMap(d => d.zones.flatMap(z => z.items.map(i => i.name)))); saveBaseItems(loadBaseItems().filter(n => !newBase.includes(n) || used.has(n))); }
         if (inboxBefore != null) kvSet('inboxItems', inboxBefore);
         if (checkedBefore == null) delete c.z.checkedAt; else c.z.checkedAt = checkedBefore;
-        saveAll(); zzRepaint(); toast('되돌렸어요');
+        saveAll(); if (zz) zzRepaint(); else zsRefreshUnder(); toast('되돌렸어요');
     });
     const h = zzQ('#zzHint'); if (h) h.textContent = `✓ ${josa(first, '을', '를')} 넣었어요${label === 'chip' ? '' : ' · 다음 물건을 쓰세요'}`;
 }
@@ -616,6 +617,14 @@ function zzMic() {
     });
     if (!ok) { if (hint) hint.textContent = DICTATE_HELP.broken; if (inp) inp.focus(); zzBelowShow(); }
 }
+// 넣기 칸에 쓰다 만 이름: 창을 닫거나 다른 칸으로 가면 버리지 않고 넣는다 (되돌리기 알림이 같이 떠서 잘못 넣은 건 바로 뺀다)
+function zzFlush() {
+    const inp = zzQ('#zzIn'), v = inp && !zz.listening ? inp.value.trim() : '', c = v ? zzCur() : null;
+    if (!c) return false;
+    const names = parseTypedItems(v).filter(n => !c.z.items.some(i => i.name === n));
+    if (!names.length) { inp.value = ''; return false; }
+    zzAdd(names); return true;
+}
 function zzRowEl(name) { const box = zzQ('#zzItems'); return box ? [...box.querySelectorAll('.zz-it')].find(b => b.dataset.n === name) || null : null; }
 function zzRemove(name) {
     const c = zzCur(); if (!c) return;
@@ -635,29 +644,30 @@ function zzDelete() {
     const c = zzCur(); if (!c) return;
     if (!c.z.items.length && zz.mode === 'sheet') { zzDeleteOk(); return; } // 빈 칸은 묻지 않고 (되돌리기로 살린다)
     openSheet(`<h2>${c.zi + 1}번 칸을 지울까요?</h2><p>${c.z.items.length ? `칸 안의 물건 ${c.z.items.length}개도 같이 지도에서 빠져요.` : '빈 칸이에요.'} 지운 뒤에도 잠깐은 되돌릴 수 있어요.</p>
-        <div class="stack"><button type="button" class="btn btn-p" data-act="zzDeleteOk">칸 지우기</button><button type="button" class="btn btn-s" data-act="sheetClose">그대로 두기</button></div>`);
+        <div class="stack"><button type="button" class="btn btn-d" data-act="zzDeleteOk">칸 지우기</button><button type="button" class="btn btn-s" data-act="sheetClose">그대로 두기</button></div>`);
 }
 function zzDeleteOk() {
     const c = zzCur(); closeSheet(); if (!c) return;
+    const typed = zzQ('#zzIn'); if (typed) typed.value = ''; // 지우는 칸에 쓰던 글은 넣지 않는다
     const idx = c.p.zones.indexOf(c.z); if (idx < 0) return;
     const inSheet = zz.mode === 'sheet', gone = inSheet ? zoneEls(c.p.id, idx).map(e => goneSnap(e)) : [];
     if (inSheet) { // 창을 먼저 닫는다 (칸 번호가 당겨져 옆 칸 이름을 덮어쓰지 않게)
         zsHide(false);
         if (cur === 'edit' && typeof edPush === 'function') { edPush(); if (ed) ed.sel = null; }
     }
-    const z = c.p.zones.splice(idx, 1)[0];
+    const z = c.p.zones[idx]; keepZoneNums(c.p, () => c.p.zones.splice(idx, 1));
     saveAll();
     if (inSheet) { zsRefreshUnder(); goneOut(...gone); zsClose(); } else nav(`#/map/${encodeURIComponent(c.p.id)}`, true);
-    toast(`${idx + 1}번 칸을 지웠어요`, () => { c.p.zones.splice(Math.min(idx, c.p.zones.length), 0, z); saveAll(); route(true); glowBack(zoneEls(c.p.id, Math.min(idx, c.p.zones.length - 1))); toast('되돌렸어요'); });
+    toast(`${idx + 1}번 칸을 지웠어요`, () => { if (c.p.zones.includes(z)) return; keepZoneNums(c.p, () => c.p.zones.splice(Math.min(idx, c.p.zones.length), 0, z)); if (/^\d+구역$/.test(z.name)) z.name = `${c.p.zones.indexOf(z) + 1}구역`; saveAll(); route(true); glowBack(zoneEls(c.p.id, Math.min(idx, c.p.zones.length - 1))); toast('되돌렸어요'); });
 }
 
 SCREENS.zone = renderZone;
 SHEET_ONLY = (r) => zsSync(r);
 AFTER_ROUTE.push((name, r) => zsSync(r));
-BEFORE_ROUTE.push((name) => { zsHide(false); if (name !== 'zone' && activeDictation) activeDictation.stop(); });
+BEFORE_ROUTE.push((name) => { if (zz && zz.mode === 'screen' && cur === 'zone') zzFlush(); zsHide(false); if (name !== 'zone' && activeDictation) activeDictation.stop(); });
 window.addEventListener('resize', () => { syncZsH(); });
 Object.assign(ACT, {
-    zzDone: () => { const c = zzCur(); if (c) { zzSaveName(); markChecked(c.z); saveAll(); } toast('오늘 확인으로 적었어요'); goBack(c ? `#/map/${encodeURIComponent(c.p.id)}` : '#/'); },
+    zzDone: () => { const c = zzCur(), put = zzFlush(); if (c) { zzSaveName(); markChecked(c.z); saveAll(); } if (!put) toast('오늘 확인으로 적었어요'); goBack(c ? `#/map/${encodeURIComponent(c.p.id)}` : '#/'); },
     zzOpen: (el, e) => {
         zz.open = zz.open === el.dataset.n ? null : el.dataset.n; zzRepaint();
         if (zz.open && zz.mode === 'sheet') {
@@ -690,7 +700,7 @@ Object.assign(ACT, {
     zzDeleteOk: () => zzDeleteOk(),
     // 물건 창
     zsX: () => zsClose(),
-    zsDone: () => { const c = zzCur(), inMap = cur === 'map', sp = c && isSpace(c.p); if (c && !sp) { zzSaveName(); markChecked(c.z); saveAll(); } zsClose(); if (c && inMap && !sp) toast(`${c.zi + 1}번 칸 · 오늘 확인으로 적었어요`); },
+    zsDone: () => { const c = zzCur(), inMap = cur === 'map', sp = c && isSpace(c.p); const put = !sp && zzFlush(); if (c && !sp) { zzSaveName(); markChecked(c.z); saveAll(); } zsClose(); if (c && inMap && !sp && !put) toast(`${c.zi + 1}번 칸 · 오늘 확인으로 적었어요`); },
     spLink: (el) => { // 이 네모 = 이 가구 사진 (다른 네모에 있던 거면 옮겨 온다)
         const c = zzCur(), q = photoById(el.dataset.p); if (!c || !q) return;
         const was = c.p.zones.find((oz, oi) => oi !== c.zi && oz.link != null && String(oz.link) === String(q.id));

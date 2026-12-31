@@ -103,15 +103,15 @@ p.st-sum { margin: 4px 0 20px; padding: 10px 0; border-top: 1px solid var(--line
 .st-gnote { margin: 8px 0 0; font-size: 13px; color: var(--sub); }
 .st-gtext { margin: 10px 0 0; font-size: 16px; line-height: 1.75; }
 .st-gtext b { font-weight: 600; }
-.st-dots { display: flex; gap: 6px; margin-top: 16px; }
-.st-dots button { position: relative; width: 36px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
-.st-dots button::before { content: ''; position: absolute; left: 0; right: 0; top: 13px; height: 2px; background: var(--line); }
+.st-dots { display: flex; gap: 6px; margin-top: 8px; }
+.st-dots button { position: relative; width: 40px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.st-dots button::before { content: ''; position: absolute; left: 0; right: 0; top: 21px; height: 2px; background: var(--line); }
 .st-dots button[aria-current="step"]::before { background: var(--ink); }
 .st-gnav { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; margin-top: auto; padding-top: 26px; }
 `);
 
 const APP_NAME = '오브젯도';
-const APP_VERSION = '베타 2026.12.15.1'; // 11/10부터 기본 화면 (예전 화면 v1은 '… · 예전 화면') · 배포할 때 올린다
+const APP_VERSION = '베타 2026.12.31.1'; // 11/10부터 기본 화면 (예전 화면 v1은 '… · 예전 화면') · 배포할 때 올린다
 const SHARE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><path d="M8 7l4-4 4 4"></path><path d="M5 11v9h14v-9"></path></svg>';
 const CHECK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
 const p2 = (n) => String(n).padStart(2, '0');
@@ -120,7 +120,7 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 const isInstalled = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const canUseShareSheet = () => !!navigator.share && window.matchMedia('(pointer: coarse)').matches; // PC 공유 창엔 카톡이 없다 (v1과 같다)
 function counts() {
-    const ps = vis(), zones = ps.reduce((n, p) => n + p.zones.length, 0), items = ps.reduce((n, p) => n + p.zones.reduce((m, z) => m + z.items.length, 0), 0);
+    const ps = vis(), zones = itemPhotos().reduce((n, p) => n + p.zones.length, 0), items = ps.reduce((n, p) => n + p.zones.reduce((m, z) => m + z.items.length, 0), 0);
     return { photos: ps.length, zones, items };
 }
 function hasSaved() { // v1 hasSavedData (예시를 보는 중이면 지울·받을 내 데이터로 치지 않는다)

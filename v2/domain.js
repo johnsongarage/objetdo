@@ -162,10 +162,13 @@ function parseVoiceItems(text) { return [...new Set(String(text).split(/[,，、
 function parseTypedItems(text) { return [...new Set(String(text).split(/[,，、]+/).map(t => t.trim()).filter(Boolean))]; }
 function parsePastedItems(text) { return [...new Set(String(text).split(/\r?\n/).map(l => l.split('\t')[0].trim()).filter(Boolean))]; }
 
-// 새 칸 이름: 아직 안 쓴 A구역~Z구역 (v1과 같다). AI로 찾은 칸은 1구역·2구역…
-function newZoneName() {
-    for (let c = 65; c <= 90; c++) { const n = String.fromCharCode(c) + '구역'; if (!vis().some(d => d.zones.some(z => z.name === n))) return n; }
-    return '수동구역_' + Math.floor(Math.random() * 1000);
+// 새 칸 이름: 그 사진 안의 번호대로 1구역·2구역… (AI로 찾은 칸과 같게). 예전엔 A구역·B구역 — 가구 사진 글자(A·B)와 헷갈려서 바꿈
+function newZoneName(p) { return `${p.zones.length + 1}구역`; }
+// 칸을 지우거나 되살려 번호가 당겨지면, 번호와 맞던 자동 이름(3구역)도 새 번호로. 직접 지은 이름은 그대로
+function keepZoneNums(p, change) {
+    const synced = p.zones.filter((z, i) => z.name === `${i + 1}구역`);
+    change();
+    synced.forEach(z => { const i = p.zones.indexOf(z); if (i >= 0) z.name = `${i + 1}구역`; });
 }
 function placedNames() { const s = new Set(); vis().forEach(d => d.zones.forEach(z => z.items.forEach(it => s.add(normalizeForSearch(it.name))))); return s; }
 // 칸 추천: 같은 이름이 이미 있는 칸 > 칸 이름이 그 종류 > 같은 종류 물건이 많은 칸 (v1 suggestZone과 같다)
