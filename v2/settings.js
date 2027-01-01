@@ -111,7 +111,7 @@ p.st-sum { margin: 4px 0 20px; padding: 10px 0; border-top: 1px solid var(--line
 `);
 
 const APP_NAME = '오브젯도';
-const APP_VERSION = '베타 2026.12.31.1'; // 11/10부터 기본 화면 (예전 화면 v1은 '… · 예전 화면') · 배포할 때 올린다
+const APP_VERSION = '베타 2026.12.31.2'; // 11/10부터 기본 화면 (예전 화면 v1은 '… · 예전 화면') · 배포할 때 올린다
 const SHARE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><path d="M8 7l4-4 4 4"></path><path d="M5 11v9h14v-9"></path></svg>';
 const CHECK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
 const p2 = (n) => String(n).padStart(2, '0');
@@ -1256,7 +1256,7 @@ function renderService() {
                 <li><span class="st-n">03</span><div><b>지도 파일과 A4 인쇄용 PDF 받기</b></div></li>
             </ol>
             <div class="st-price">
-                <div class="st-ph"><span>베타 가격</span><span>12월 31일까지 · 부가세 포함</span></div>
+                <div class="st-ph"><span>베타 가격</span><span>베타 기간 동안 · 부가세 포함</span></div>
                 <div class="st-pr"><span>원격 3곳</span><b>₩19,000</b></div>
                 <div class="st-pr"><span>1곳 더할 때마다</span><b>+₩7,000</b></div>
                 <div class="st-pr"><span>방문 3곳<small>구리·남양주</small></span><b>₩50,000</b></div>
